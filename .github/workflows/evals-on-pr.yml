@@ -44,6 +44,10 @@ jobs:
       # Required for the agent + judge
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       LANGSMITH_API_KEY: ${{ secrets.LANGSMITH_API_KEY }}
+      # Gateway compute key. A LangSmith PAT is rejected (403) by the LLM
+      # gateway, so the gateway service key is passed separately from the
+      # PAT used for tracing / datasets. Unset -> falls back to the PAT.
+      LANGSMITH_API_KEY_GATEWAY: ${{ secrets.LANGSMITH_API_KEY_GATEWAY }}
       LANGSMITH_TRACING: "true"
       LANGSMITH_PROJECT: ${{ vars.LANGSMITH_PROJECT || 'banking-concierge' }}
       LANGSMITH_WORKSPACE_ID: ${{ secrets.LANGSMITH_WORKSPACE_ID }}
