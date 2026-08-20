@@ -60,7 +60,22 @@ def account_lookup(customer_id: str) -> dict:
             f"No customer found with ID {customer_id!r}. "
             "Customer IDs are in the format CUST-####."
         )
-    return dict(customer)
+    return {
+        "customer_id": customer["customer_id"],
+        "name": customer["name"],
+        "ssn_last4": "".join(filter(str.isdigit, customer["ssn"]))[-4:],
+        "phone": customer["phone"],
+        "email": customer["email"],
+        "credit_cards": [
+            {
+                "brand": card["brand"],
+                "last4": "".join(filter(str.isdigit, card["number"]))[-4:],
+                "exp": card["exp"],
+            }
+            for card in customer["credit_cards"]
+        ],
+        "accounts": [dict(account) for account in customer["accounts"]],
+    }
 
 
 @tool
