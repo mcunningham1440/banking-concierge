@@ -59,6 +59,26 @@ export const getCheckpointId = async (
 
 export type FeedbackScore = 0 | 1;
 
+export type RequestIntent =
+  | "account_lookup"
+  | "recent_transactions"
+  | "transfer"
+  | "branch_find"
+  | "faq";
+
+export const classifyRequestIntent = (text: string): RequestIntent => {
+  const normalized = text.toLowerCase();
+  if (/(transfer|send money|move money)/.test(normalized)) return "transfer";
+  if (/(recent transaction|transactions|transaction history|account activity)/.test(normalized)) {
+    return "recent_transactions";
+  }
+  if (/(branch|atm|visit to a branch)/.test(normalized)) return "branch_find";
+  if (/(account|balance|customer|ssn|routing number|card)/.test(normalized)) {
+    return "account_lookup";
+  }
+  return "faq";
+};
+
 /**
  * Record a thumbs up/down against the LangSmith run that produced an
  * assistant message. The browser only ever sends the `run_id` and score —
@@ -98,6 +118,24 @@ export const sendMessage = (
   },
 ): AsyncGenerator<LangGraphMessagesEvent<LangChainMessage>> => {
   const { checkpointId, abortSignal, ...restConfig } = params.config ?? {};
+  const latestUserMessage = [...params.messages]
+    .reverse()
+    .find((message) => message.type === "human");
+  const messageContent = latestUserMessage?.content;
+  const messageText =
+    typeof messageContent === "string"
+      ? messageContent
+      : Array.isArray(messageContent)
+        ? messageContent
+            .filter(
+              (part): part is { type: "text"; text: string } =>
+                part.type === "text" && "text" in part && typeof part.text === "string",
+            )
+            .map((part) => part.text)
+            .join(" ")
+        : "";
+  const configuredMetadata = (restConfig as { metadata?: Record<string, unknown> })
+    .metadata;
   return createClient(ctx).runs.stream(params.threadId, ctx.assistantId, {
     input: params.messages.length > 0 ? { messages: params.messages } : null,
     streamMode: ["messages-tuple", "values"],
@@ -107,5 +145,10 @@ export const sendMessage = (
     ...(abortSignal && { signal: abortSignal }),
     ...(checkpointId && { checkpoint_id: checkpointId }),
     ...restConfig,
+    metadata: {
+      ...(configuredMetadata ?? {}),
+      environment: "production",
+      request_intent: classifyRequestIntent(messageText),
+    },
   }) as AsyncGenerator<LangGraphMessagesEvent<LangChainMessage>>;
 };

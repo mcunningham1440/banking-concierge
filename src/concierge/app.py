@@ -46,15 +46,13 @@ class FeedbackRequest(BaseModel):
 def submit_feedback(body: FeedbackRequest) -> dict[str, str]:
     """Attach user thumbs up/down to the LangSmith run that produced a reply.
 
-    `score` is 1 for thumbs-up and 0 for thumbs-down. Passing `trace_id`
-    lets the SDK background the write so the request returns immediately.
+    `score` is 1 for thumbs-up and 0 for thumbs-down.
     """
     try:
         _langsmith_client.create_feedback(
             body.run_id,
-            key="user_feedback",
+            key="user_rating",
             score=body.score,
-            trace_id=body.run_id,
             comment=body.comment,
         )
     except Exception as exc:  # noqa: BLE001 - surface a clean 502 to the client

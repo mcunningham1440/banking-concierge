@@ -32,6 +32,8 @@ load_dotenv(override=True)
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
+from concierge.routing import classify_request_intent
+
 
 # ---------------------------------------------------------------------------
 # Prompt pool. Each category has a `tag` attached to the trace so we can
@@ -618,12 +620,17 @@ async def _run_local(
     async def run_one(idx: int, prompt: Prompt) -> None:
         thread_id = f"loadgen-{uuid.uuid4()}"
         tags = ["loadgen", f"category:{prompt.category}"]
-        config = {"configurable": {"thread_id": thread_id}, "tags": tags}
+        config = {
+            "configurable": {"thread_id": thread_id},
+            "metadata": {"environment": "loadtest"},
+            "tags": tags,
+        }
         async with sem:
             messages: list[dict] = []
             try:
                 for turn in prompt.turns:
                     messages.append({"role": "user", "content": turn})
+                    config["metadata"]["request_intent"] = classify_request_intent(turn)
                     result = await _with_backoff(
                         graph.ainvoke,
                         {"messages": messages},
@@ -671,7 +678,13 @@ async def _run_remote(
                         thread["thread_id"],
                         assistant,
                         input={"messages": [{"role": "human", "content": turn}]},
-                        config={"tags": tags},
+                        config={
+                            "metadata": {
+                                "environment": "loadtest",
+                                "request_intent": classify_request_intent(turn),
+                            },
+                            "tags": tags,
+                        },
                         max_attempts=max_attempts,
                         max_backoff=max_backoff,
                     )
