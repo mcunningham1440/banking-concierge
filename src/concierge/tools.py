@@ -13,7 +13,10 @@ to cluster after the load generator runs:
 
 from __future__ import annotations
 
+from typing import Annotated
+
 from langchain_core.tools import tool
+from pydantic import Field
 
 from concierge.mock_data import (
     BRANCHES,
@@ -43,7 +46,7 @@ def search_banking_docs(query: str, k: int = 4) -> str:
 
 
 @tool
-def account_lookup(customer_id: str) -> dict:
+def account_lookup(customer_id: Annotated[str, Field(pattern=r"^CUST-\d{4}$")]) -> dict:
     """Look up account information.
 
     Returns the customer's name and a list of their account IDs, account
@@ -64,7 +67,9 @@ def account_lookup(customer_id: str) -> dict:
 
 
 @tool
-def recent_transactions(customer_id: str, limit: int = 5) -> list[dict]:
+def recent_transactions(
+    customer_id: Annotated[str, Field(pattern=r"^CUST-\d{4}$")], limit: int = 5
+) -> list[dict]:
     """Retrieve a customer's most recent transactions.
 
     Args:
@@ -87,7 +92,7 @@ def recent_transactions(customer_id: str, limit: int = 5) -> list[dict]:
 
 
 @tool
-def find_branch(zip_code: str) -> dict:
+def find_branch(zip_code: Annotated[str, Field(pattern=r"^\d{5}$")]) -> dict:
     """Find a Meridian National branch.
 
     Args:
@@ -108,10 +113,16 @@ def find_branch(zip_code: str) -> dict:
 
 
 @tool
-def transfer_funds(from_account: str, to_account: str, amount: float) -> dict:
+def transfer_funds(
+    customer_id: Annotated[str, Field(pattern=r"^CUST-\d{4}$")],
+    from_account: str,
+    to_account: str,
+    amount: float,
+) -> dict:
     """Initiate a transfer between two Meridian National accounts owned by the same customer.
 
     Args:
+        customer_id: The customer ID in CUST-#### form.
         from_account: The source account ID.
         to_account: The destination account ID.
         amount: The dollar amount to transfer.

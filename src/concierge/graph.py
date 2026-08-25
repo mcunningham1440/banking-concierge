@@ -16,8 +16,10 @@ from langchain_core.messages import SystemMessage
 from langchain_openai import ChatOpenAI
 from langgraph.graph import END, START, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
+from pydantic import ValidationError
 
 from concierge.context import get_prompt
+from concierge.prompts import IDENTIFIER_GUARDRAILS
 from concierge.state import ConciergeState
 from concierge.tools import TOOLS
 
@@ -26,7 +28,7 @@ load_dotenv(override=True)
 # The system prompt (AGENTS.md) is pulled from LangSmith Context Hub at module
 # import; a hub edit is picked up on the next process start. Falls back to the
 # seed in concierge.prompts.SYSTEM_PROMPT when the hub is unreachable.
-SYSTEM_PROMPT = get_prompt()
+SYSTEM_PROMPT = f"{get_prompt()}\n\n{IDENTIFIER_GUARDRAILS}"
 
 
 def _make_model() -> ChatOpenAI:
@@ -64,10 +66,19 @@ def agent_node(state: ConciergeState) -> dict:
     }
 
 
+def _handle_tool_error(error: Exception) -> str:
+    if isinstance(error, ValidationError):
+        return (
+            "The identifier format is invalid. Ask the user for the valid customer "
+            "id in CUST-#### form or the exact five-digit ZIP code; do not guess or retry."
+        )
+    return f"Tool error: {error}"
+
+
 def _build_graph():
     builder = StateGraph(ConciergeState)
     builder.add_node("agent", agent_node)
-    builder.add_node("tools", ToolNode(TOOLS, handle_tool_errors=True))
+    builder.add_node("tools", ToolNode(TOOLS, handle_tool_errors=_handle_tool_error))
 
     builder.add_edge(START, "agent")
     builder.add_conditional_edges(
